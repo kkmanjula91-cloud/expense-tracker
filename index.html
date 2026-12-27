@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Personal Expense Tracker</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f5f9;
+            text-align: center;
+            padding: 30px;
+        }
+
+        h1 {
+            color: #263b5e;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            max-width: 500px;
+            margin: auto;
+        }
+
+        .box {
+            background: #e8eef7;
+            padding: 15px;
+            margin: 15px;
+            border-radius: 8px;
+        }
+        .income { background: #d4edda; }
+.expense { background: #f8d7da; }
+.balance { background: #dbeafe; }
+button { background: #007bff; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+input, select { padding: 10px; margin: 5px; width: 200px; border-radius: 5px; border: 1px solid #ccc; }
+body.dark { background-color: #121212; color: white; }
+body.dark .container { background: #1e1e1e; }
+body.dark h1 { color: white; }
+body.dark .box { background: #2c2c2c; }
+ul { padding: 0; max-width: 700px; margin: 20px auto; }
+li { list-style: none; background: #e3ebf5; border: 1px solid #b9c9dd; margin: 10px 0; padding: 12px; border-radius: 8px; line-height: 1.8; }
+li button { margin: 4px; padding: 6px 12px; }
+body.dark li { background: #2c2c2c; }
+    </style>
+</head>
+<body>
+    <h1>Personal Expense Tracker</h1>
+    <p>Manage your income and expenses easily.</p>
+
+    <div class="container">
+        <div class="box income">
+ <h2>Total Income</h2>
+<p id="totalIncome">₹0</p>
+        </div>
+
+       <div class="box expense">
+<h2>Total Expenses</h2>
+<p id="totalExpenses">0</p>
+</div>
+<div class="box balance">
+<h2>Balance</h2>
+<p id="balance">0</p>
+</div>
+</div>
+<button onclick="toggleDarkMode()">🌙 Dark Mode</button>
+<button onclick="exportCSV()">📥 Export CSV</button>
+<br><br>
+<input type="number" id="budget" placeholder="Monthly budget">
+<button onclick="setBudget()">Set Budget</button>
+<p id="budgetStatus"></p>
+<br><br>
+<button
+        onclick="addTransaction()">Add
+            Transaction</button>
+            <div id="transactionForm" style="display: none;">
+            <h2>Add New Transaction</h2>
+<label>Transaction Type:</label>
+    <select id="type">
+        <option value="income">Income</option>
+        <option value="expense">Expense</option>
+    </select>
+ <br><br>
+ <label>Amount:</label>
+    <input type="number" id="amount" placeholder="Enter amount">
+<br><br>
+<label>Description:</label>
+    <input type="text" id="description" placeholder="Enter description">
+<br><br>
+<label>Category:</label>
+<select id="category">
+<option>Food</option>
+<option>Travel</option>
+<option>Shopping</option>
+<option>Other</option>
+</select>
+<br><br>
+<label>Date:</label>
+<input type="date" id="date">
+<br><br>
+<button onclick="saveTransaction()">Save Transaction</button>
+</div>
+      
+    <h2>Transaction History</h2>
+<label>Filter by Category:</label>
+<select id="filterCategory" onchange="renderTransactions()">
+<option>All</option>
+<option>Food</option>
+<option>Travel</option>
+<option>Shopping</option>
+<option>Other</option>
+</select>
+<br><br>
+<label>Search:</label>
+<input type="text" id="searchInput" placeholder="Search transaction" oninput="renderTransactions()">
+<h3>Expense by Category</h3>
+<div style="max-width: 400px; margin: auto;">
+    <canvas id="expenseChart"></canvas>
+</div>
+<br><br>
+<ul id="transactionList">
+</ul>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+    let totalIncome = 0;
+let totalExpenses = 0;
+
+let transactions = JSON.parse(localStorage.getItem("transactions")) || [];
+
+function addTransaction() {
+    document.getElementById("transactionForm").style.display = "block";
+}
+
+function renderTransactions() {
+    totalIncome = 0;
+    totalExpenses = 0;
+
+    let list = document.getElementById("transactionList");
+    list.innerHTML = "";
+
+    transactions.forEach(function(transaction, index) {
+        if (transaction.type === "income") {
+            totalIncome += transaction.amount;
+        } else {
+            totalExpenses += transaction.amount;
+        }
+let filterCategory = document.getElementById("filterCategory").value;
+if (filterCategory !== "All" && transaction.category !== filterCategory) {
+    return;
+}
+let searchText = document.getElementById("searchInput").value.toLowerCase();
+if (!transaction.description.toLowerCase().includes(searchText)) {
+    return;
+}
+        let item = document.createElement("li");
+item.innerText = transaction.description + " - " +
+    transaction.type + " - ₹" + transaction.amount +
+    " - " + (transaction.category || "No category") +
+    " - " + (transaction.date || "No date") + " ";
+    let editButton = document.createElement("button");
+editButton.innerText = "Edit";
+editButton.onclick = function() {
+    editTransaction(index);
+};
+item.appendChild(editButton);
+     let deleteButton = document.createElement("button");
+        deleteButton.innerText = "Delete";
+
+        deleteButton.onclick = function() {
+            deleteTransaction(index);
+        };
+
+        item.appendChild(deleteButton);
+        list.appendChild(item);
+    });
+
+    document.getElementById("totalIncome").innerText = "₹" + totalIncome;
+    document.getElementById("totalExpenses").innerText = "₹" + totalExpenses;
+    document.getElementById("balance").innerText =
+        "₹" + (totalIncome - totalExpenses);
+        updateChart();
+        checkBudget();
+}
+let expenseChart;
+
+function updateChart() {
+    let categoryTotals = {};
+    transactions.forEach(function(transaction) {
+        if (transaction.type === "expense") {
+            let category = transaction.category || "No category";
+            if (!categoryTotals[category]) {
+                categoryTotals[category] = 0;
+            }
+            categoryTotals[category] += transaction.amount;
+        }
+    });
+    if (expenseChart) {
+        expenseChart.destroy();
+    }
+    expenseChart = new Chart(document.getElementById("expenseChart"), {
+        type: "pie",
+        data: {
+            labels: Object.keys(categoryTotals),
+            datasets: [{
+                data: Object.values(categoryTotals)
+            }]
+        },
+        options: {
+    plugins: {
+        legend: {
+            labels: { color: document.body.classList.contains("dark") ? "white" : "black", font: { size: 16, weight: "bold" } }
+        }
+    }
+}
+    });
+}
+
+function saveTransaction() {
+    let type = document.getElementById("type").value;
+    let amount = Number(document.getElementById("amount").value);
+    let description = document.getElementById("description").value.trim();
+let date = document.getElementById("date").value;
+let category = document.getElementById("category").value;
+    if (amount <= 0 || !Number.isFinite(amount) || description === "") {
+        alert("Please enter a valid amount and description.");
+        return;
+    }
+ let transaction = {
+        type: type,
+        amount: amount,
+        description: description,
+        date: date,
+category: category
+ };
+ if (editingIndex === -1) {
+    transactions.push(transaction);
+} else {
+    transactions[editingIndex] = transaction;
+    editingIndex = -1;
+}
+ localStorage.setItem("transactions", JSON.stringify(transactions));
+ renderTransactions();
+ alert("Transaction saved successfully!");
+ document.getElementById("amount").value = "";
+    document.getElementById("description").value = "";
+    document.getElementById("transactionForm").style.display = "none";
+}
+function deleteTransaction(index) {
+    transactions.splice(index, 1);
+
+    localStorage.setItem("transactions", JSON.stringify(transactions));
+
+    renderTransactions();
+}
+let editingIndex = -1;
+
+function editTransaction(index) {
+    let transaction = transactions[index];
+    editingIndex = index;
+    document.getElementById("type").value = transaction.type;
+    document.getElementById("amount").value = transaction.amount;
+    document.getElementById("description").value = transaction.description;
+    document.getElementById("date").value = transaction.date;
+    document.getElementById("category").value = transaction.category;
+    document.getElementById("transactionForm").style.display = "block";
+}
+function toggleDarkMode() {
+    document.body.classList.toggle("dark");
+    updateChart();
+}
+function exportCSV() {
+    let csv = "Date,Type,Category,Description,Amount\n";
+    transactions.forEach(function(t) {
+                csv += (t.date || "") + "," + t.type + "," + (t.category || "No category") + ',"' + t.description + '",' + t.amount + "\n";
+            });
+    let blob = new Blob([csv], { type: "text/csv" });
+    let a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "transactions.csv";
+    a.click();
+}
+function setBudget() {
+    let budget = document.getElementById("budget").value;
+    localStorage.setItem("budget", budget);
+    checkBudget();
+}
+function checkBudget() {
+    let budget = Number(localStorage.getItem("budget"));
+    if (!budget) return;
+    let month = new Date().toISOString().slice(0, 7);
+    let spent = 0;
+    transactions.forEach(function(t) {
+        if (t.type === "expense" && t.date && t.date.startsWith(month)) {
+            spent += Number(t.amount);
+        }
+    });
+    let status = document.getElementById("budgetStatus");
+    if (spent > budget) {
+        status.textContent = "⚠️ Budget exceeded! Spent ₹" + spent + " / ₹" + budget;
+        status.style.color = "red";
+    } else {
+        status.textContent = "Budget: Spent ₹" + spent + " / ₹" + budget + " (₹" + (budget - spent) + " left)";
+        status.style.color = "green";
+    }
+}
+window.onload = function() {renderTransactions();checkBudget(); };
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
